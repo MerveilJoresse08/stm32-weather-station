@@ -8,8 +8,6 @@ Pour l'instant, la carte lit un DHT11 (température et humidité) et envoie les 
 T = 20 C   H = 32 %
 ```
 
-![Montage](docs/montage.jpg)
-
 ## Avancement
 
 - V0 : projet CubeMX, LED qui clignote (fait)
