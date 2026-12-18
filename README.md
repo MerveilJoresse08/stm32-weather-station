@@ -40,3 +40,8 @@ Ouvrir le projet dans STM32CubeIDE, compiler et flasher. Les mesures s'affichent
 ## Docs utilisées
 
 RM0390 (manuel de référence du STM32F446), UM1724 (Nucleo-64) et la datasheet du DHT11.
+
+## Auteur
+
+Merveil Joresse N'GOULOU WAMENA
+[LinkedIn](https://www.linkedin.com/in/merveil-joresse-n-goulou-wamena-48160b221)
