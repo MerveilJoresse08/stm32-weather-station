@@ -21,6 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdio.h>   // pour snprintf
 
 /* USER CODE END Includes */
 
@@ -61,7 +62,74 @@ static void MX_TIM2_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+/* ---------- DHT11 sur PA8 (D7), sortie open-drain ---------- */
+#define DHT11_PIN   8U
+#define DHT11_MASK  (1U << DHT11_PIN)
 
+/* BSRR : bits 0-15 = mise a 1, bits 16-31 = mise a 0 (ecriture atomique) */
+static void DHT11_Low(void)     { GPIOA->BSRR = DHT11_MASK << 16; } // tire la ligne a 0
+static void DHT11_Release(void) { GPIOA->BSRR = DHT11_MASK; }       // relache : la pull-up remonte
+static uint32_t DHT11_Lire(void) { return (GPIOA->IDR & DHT11_MASK) ? 1U : 0U; } // lit la ligne
+
+/* Attente en microsecondes : TIM2 compte a 1 MHz (84 MHz / (83+1)).
+   Pas encore utilisee (d'ou un avertissement a la compilation), gardee pour plus tard. */
+static void delay_us(uint32_t us)
+{
+    TIM2->CNT = 0;                  // remet le compteur a zero
+    while (TIM2->CNT < us);         // attend 'us' tics
+}
+
+/* Attend que la ligne passe au niveau 'level', au plus 'timeout' us.
+   Au retour, TIM2->CNT contient la duree d'attente. 0 = OK, -1 = trop long */
+static int DHT11_WaitLevel(uint32_t level, uint32_t timeout)
+{
+    TIM2->CNT = 0;
+    while (DHT11_Lire() != level) {
+        if (TIM2->CNT > timeout) return -1;
+    }
+    return 0;
+}
+
+/* Lecture complete. Retourne 0 si OK, un code negatif sinon */
+int DHT11_Read(uint8_t *hum, uint8_t *temp)
+{
+    uint8_t data[5] = {0, 0, 0, 0, 0};
+
+    /* 1. Depart : ligne basse au moins 18 ms (datasheet 5.2) */
+    DHT11_Low();
+    HAL_Delay(20);
+    DHT11_Release();
+
+    /* 2. Reponse du capteur : bas 80 us, puis haut 80 us (5.3) */
+    if (DHT11_WaitLevel(0, 100)) return -1;  // le capteur ne repond pas
+    if (DHT11_WaitLevel(1, 100)) return -2;  // fin du bas de 80 us
+    if (DHT11_WaitLevel(0, 100)) return -3;  // fin du haut de 80 us
+
+    /* 3. 40 bits : bas 50 us, puis haut 26-28 us = "0", 70 us = "1" */
+    for (int i = 0; i < 40; i++) {
+        if (DHT11_WaitLevel(1, 80))  return -4;  // fin du bas de 50 us
+        if (DHT11_WaitLevel(0, 100)) return -5;  // fin du haut
+        uint32_t t_haut = TIM2->CNT;              // duree du haut en us
+        data[i / 8] <<= 1;
+        if (t_haut > 40U) data[i / 8] |= 1U;      // plus de 40 us : c'est un "1"
+    }
+
+    /* 4. Checksum = 8 bits de poids faible de la somme des 4 octets */
+    if ((uint8_t)(data[0] + data[1] + data[2] + data[3]) != data[4]) return -6;
+
+    *hum  = data[0];   // humidite, partie entiere
+    *temp = data[2];   // temperature, partie entiere
+    return 0;
+}
+
+/* Envoi d'une chaine sur USART2 (vers le PC par le ST-LINK), comme page 32 du cours */
+static void UART_SendString(const char *s)
+{
+    while (*s) {
+        while (!(USART2->SR & USART_SR_TXE));  // attend que le registre soit libre
+        USART2->DR = *s++;
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -96,7 +164,13 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  /* USART2 vers le PC (port COM virtuel du ST-LINK), PA2/PA3 deja en AF7 par MX_GPIO_Init */
+  RCC->APB1ENR |= RCC_APB1ENR_USART2EN;        // allume l'horloge de l'USART2 (bus APB1)
+  USART2->BRR = 365;                           // 42 MHz / 365 = 115 068 bauds (~115200, erreur 0,11 %)
+  USART2->CR1 = USART_CR1_UE | USART_CR1_TE;   // active l'USART et l'emetteur, 8 bits, sans parite
 
+  TIM2->CR1 |= TIM_CR1_CEN;   // demarre TIM2 (bit CEN du registre CR1)
+  HAL_Delay(1000);            // datasheet : 1 s apres la mise sous tension
   /* USER CODE END 2 */
 
   /* Initialize leds */
@@ -111,9 +185,16 @@ int main(void)
   {
 
     /* USER CODE END WHILE */
-	  BSP_LED_Toggle(LED2);
-	  HAL_Delay(500);
+
     /* USER CODE BEGIN 3 */
+    uint8_t h, t;
+    char msg[48];
+    int r = DHT11_Read(&h, &t);
+    if (r == 0) snprintf(msg, sizeof msg, "T = %d C   H = %d %%\r\n", (int)t, (int)h);
+    else        snprintf(msg, sizeof msg, "Erreur DHT11 (%d)\r\n", r);
+    UART_SendString(msg);
+    BSP_LED_Toggle(LED2);   // heartbeat : la LED clignote si le programme tourne
+    HAL_Delay(2000);        // au moins 1 s entre deux lectures (datasheet)
   }
   /* USER CODE END 3 */
 }
@@ -263,7 +344,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(DHT11_GPIO_Port, DHT11_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(DHT11_GPIO_Port, DHT11_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pins : USART_TX_Pin USART_RX_Pin */
   GPIO_InitStruct.Pin = USART_TX_Pin|USART_RX_Pin;
@@ -275,7 +356,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : DHT11_Pin */
   GPIO_InitStruct.Pin = DHT11_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(DHT11_GPIO_Port, &GPIO_InitStruct);
