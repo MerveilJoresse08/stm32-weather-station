@@ -24,6 +24,7 @@
 #include <stdio.h>   // pour snprintf
 #include "dht11.h"   // lecture du capteur DHT11
 #include "uart2.h"   // envoi de texte vers le PC
+#include "i2c1.h"    // echanges sur le bus I2C1 (ecran OLED)
 
 /* USER CODE END Includes */
 
@@ -101,6 +102,25 @@ int main(void)
   /* USER CODE BEGIN 2 */
   UART2_Init();   // USART2 vers le PC, 115200 bauds
   DHT11_Init();   // demarre TIM2 et attend 1 s
+
+  /* Scan du bus I2C1 : on teste chaque adresse et on affiche celles qui repondent */
+  char buf[40];
+  int nb = 0;
+  UART2_SendString("Scan du bus I2C1...\r\n");
+  for (uint8_t a = 1; a < 128; a++) {
+    int r = I2C1_Probe(a);
+    if (r == I2C1_OK) {
+      snprintf(buf, sizeof buf, "  Trouve : 0x%02X\r\n", a);
+      UART2_SendString(buf);
+      nb++;
+    } else if (r < 0) {
+      snprintf(buf, sizeof buf, "  Erreur %d a l'adresse 0x%02X\r\n", r, a);
+      UART2_SendString(buf);
+      break;
+    }
+  }
+  snprintf(buf, sizeof buf, "Fin du scan : %d peripherique(s)\r\n", nb);
+  UART2_SendString(buf);
   /* USER CODE END 2 */
 
   /* Initialize leds */
