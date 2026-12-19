@@ -24,7 +24,8 @@
 #include <stdio.h>   // pour snprintf
 #include "dht11.h"   // lecture du capteur DHT11
 #include "uart2.h"   // envoi de texte vers le PC
-#include "i2c1.h"    // echanges sur le bus I2C1 (ecran OLED)
+#include "i2c1.h"    // echanges sur le bus I2C1
+#include "ssd1306.h" // ecran OLED
 
 /* USER CODE END Includes */
 
@@ -103,23 +104,10 @@ int main(void)
   UART2_Init();   // USART2 vers le PC, 115200 bauds
   DHT11_Init();   // demarre TIM2 et attend 1 s
 
-  /* Scan du bus I2C1 : on teste chaque adresse et on affiche celles qui repondent */
+  /* Ecran OLED : sequence de demarrage */
   char buf[40];
-  int nb = 0;
-  UART2_SendString("Scan du bus I2C1...\r\n");
-  for (uint8_t a = 1; a < 128; a++) {
-    int r = I2C1_Probe(a);
-    if (r == I2C1_OK) {
-      snprintf(buf, sizeof buf, "  Trouve : 0x%02X\r\n", a);
-      UART2_SendString(buf);
-      nb++;
-    } else if (r < 0) {
-      snprintf(buf, sizeof buf, "  Erreur %d a l'adresse 0x%02X\r\n", r, a);
-      UART2_SendString(buf);
-      break;
-    }
-  }
-  snprintf(buf, sizeof buf, "Fin du scan : %d peripherique(s)\r\n", nb);
+  int e = SSD1306_Init();
+  snprintf(buf, sizeof buf, "Init ecran OLED : %s (%d)\r\n", (e == 0) ? "OK" : "erreur", e);
   UART2_SendString(buf);
   /* USER CODE END 2 */
 
@@ -140,11 +128,28 @@ int main(void)
     uint8_t h, t;
     char msg[48];
     int r = DHT11_Read(&h, &t);
+
+    /* 1. Envoi au PC */
     if (r == DHT11_OK) snprintf(msg, sizeof msg, "T = %d C   H = %d %%\r\n", (int)t, (int)h);
-    else        snprintf(msg, sizeof msg, "Erreur DHT11 (%d)\r\n", r);
+    else               snprintf(msg, sizeof msg, "Erreur DHT11 (%d)\r\n", r);
     UART2_SendString(msg);
-    BSP_LED_Toggle(LED2);   // heartbeat : la LED clignote si le programme tourne
-    HAL_Delay(2000);        // au moins 1 s entre deux lectures (datasheet)
+
+    /* 2. Affichage sur l'ecran : on dessine dans le buffer, puis on envoie */
+    SSD1306_Clear();
+    SSD1306_DrawString(0, 0, "Station meteo", 1);
+    if (r == DHT11_OK) {
+      snprintf(msg, sizeof msg, "T %d C", (int)t);
+      SSD1306_DrawString(0, 16, msg, 2);
+      snprintf(msg, sizeof msg, "H %d %%", (int)h);
+      SSD1306_DrawString(0, 40, msg, 2);
+    } else {
+      snprintf(msg, sizeof msg, "Erreur capteur %d", r);
+      SSD1306_DrawString(0, 28, msg, 1);
+    }
+    SSD1306_Update();
+
+    BSP_LED_Toggle(LED2);   // heartbeat
+    HAL_Delay(2000);        // au moins 1 s entre deux lectures
   }
   /* USER CODE END 3 */
 }
