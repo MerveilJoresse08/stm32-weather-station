@@ -12,8 +12,8 @@ T = 20 C   H = 32 %
 
 - V0 : projet CubeMX, LED qui clignote (fait)
 - V1 : lecture du DHT11 en registres, envoi au PC par l'UART (fait)
-- V2 : photorésistance sur l'ADC
-- V3 : écran OLED en I2C
+- V2 : photorésistance sur l'ADC (fait)
+- V3 : écran OLED en I2C (fait)
 - V4 : buzzer et LED RGB pour les alertes
 
 ## Câblage

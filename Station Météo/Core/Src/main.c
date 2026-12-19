@@ -26,6 +26,7 @@
 #include "uart2.h"   // envoi de texte vers le PC
 #include "i2c1.h"    // echanges sur le bus I2C1
 #include "ssd1306.h" // ecran OLED
+#include "adc1.h"    // photoresistance sur PA0 (A0)
 
 /* USER CODE END Includes */
 
@@ -47,6 +48,8 @@
 
 /* Private variables ---------------------------------------------------------*/
 
+ADC_HandleTypeDef hadc1;
+
 I2C_HandleTypeDef hi2c1;
 
 TIM_HandleTypeDef htim2;
@@ -60,6 +63,7 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_TIM2_Init(void);
+static void MX_ADC1_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -100,6 +104,7 @@ int main(void)
   MX_GPIO_Init();
   MX_I2C1_Init();
   MX_TIM2_Init();
+  MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
   UART2_Init();   // USART2 vers le PC, 115200 bauds
   DHT11_Init();   // demarre TIM2 et attend 1 s
@@ -109,6 +114,8 @@ int main(void)
   int e = SSD1306_Init();
   snprintf(buf, sizeof buf, "Init ecran OLED : %s (%d)\r\n", (e == 0) ? "OK" : "erreur", e);
   UART2_SendString(buf);
+
+  ADC1_Init();    // temps d'echantillonnage + allumage de l'ADC
   /* USER CODE END 2 */
 
   /* Initialize leds */
@@ -128,24 +135,28 @@ int main(void)
     uint8_t h, t;
     char msg[48];
     int r = DHT11_Read(&h, &t);
+    uint16_t raw = ADC1_Read();                                       // 0 a 4095
+    int lum = (raw == ADC1_ERR) ? -1 : (int)(raw * 100U / 4095U);     // en %
 
     /* 1. Envoi au PC */
-    if (r == DHT11_OK) snprintf(msg, sizeof msg, "T = %d C   H = %d %%\r\n", (int)t, (int)h);
-    else               snprintf(msg, sizeof msg, "Erreur DHT11 (%d)\r\n", r);
+    if (r == DHT11_OK) snprintf(msg, sizeof msg, "T = %d C   H = %d %%   L = %d %%\r\n", (int)t, (int)h, lum);
+    else               snprintf(msg, sizeof msg, "Erreur DHT11 (%d)   L = %d %%\r\n", r, lum);
     UART2_SendString(msg);
 
-    /* 2. Affichage sur l'ecran : on dessine dans le buffer, puis on envoie */
+    /* 2. Ecran : titre, puis 3 lignes en grand */
     SSD1306_Clear();
     SSD1306_DrawString(0, 0, "Station meteo", 1);
     if (r == DHT11_OK) {
       snprintf(msg, sizeof msg, "T %d C", (int)t);
-      SSD1306_DrawString(0, 16, msg, 2);
+      SSD1306_DrawString(0, 12, msg, 2);
       snprintf(msg, sizeof msg, "H %d %%", (int)h);
-      SSD1306_DrawString(0, 40, msg, 2);
+      SSD1306_DrawString(0, 30, msg, 2);
     } else {
       snprintf(msg, sizeof msg, "Erreur capteur %d", r);
-      SSD1306_DrawString(0, 28, msg, 1);
+      SSD1306_DrawString(0, 20, msg, 1);
     }
+    snprintf(msg, sizeof msg, "L %d %%", lum);
+    SSD1306_DrawString(0, 48, msg, 2);
     SSD1306_Update();
 
     BSP_LED_Toggle(LED2);   // heartbeat
@@ -199,6 +210,58 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief ADC1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_ADC1_Init(void)
+{
+
+  /* USER CODE BEGIN ADC1_Init 0 */
+
+  /* USER CODE END ADC1_Init 0 */
+
+  ADC_ChannelConfTypeDef sConfig = {0};
+
+  /* USER CODE BEGIN ADC1_Init 1 */
+
+  /* USER CODE END ADC1_Init 1 */
+
+  /** Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
+  */
+  hadc1.Instance = ADC1;
+  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;
+  hadc1.Init.Resolution = ADC_RESOLUTION_12B;
+  hadc1.Init.ScanConvMode = DISABLE;
+  hadc1.Init.ContinuousConvMode = DISABLE;
+  hadc1.Init.DiscontinuousConvMode = DISABLE;
+  hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+  hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+  hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+  hadc1.Init.NbrOfConversion = 1;
+  hadc1.Init.DMAContinuousRequests = DISABLE;
+  hadc1.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
+  if (HAL_ADC_Init(&hadc1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure for the selected ADC regular channel its corresponding rank in the sequencer and its sample time.
+  */
+  sConfig.Channel = ADC_CHANNEL_0;
+  sConfig.Rank = 1;
+  sConfig.SamplingTime = ADC_SAMPLETIME_3CYCLES;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN ADC1_Init 2 */
+
+  /* USER CODE END ADC1_Init 2 */
+
 }
 
 /**
