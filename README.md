@@ -1,47 +1,46 @@
 # Station météo STM32
 
-Projet perso sur une Nucleo-F446RE, pour pratiquer le C embarqué en accédant directement aux registres, sans les fonctions HAL pour les GPIO, le timer et l'UART.
+Projet personnel pour pratiquer le C embarqué sur une Nucleo-F446RE. CubeMX s'occupe de l'initialisation de la carte, et j'ai écrit le reste directement avec les registres : lecture des capteurs, écran, liaison série et alertes.
 
-Pour l'instant, la carte lit un DHT11 (température et humidité) et envoie les valeurs au PC toutes les 2 secondes :
+La carte mesure la température, l'humidité et la lumière, les affiche sur un petit écran OLED et les envoie au PC. Si la température sort d'une plage, une LED change de couleur et un buzzer sonne.
 
-```
-T = 20 C   H = 32 %
-```
+![Montage](docs/montage.jpg)
 
-## Avancement
+## Ce qui marche
 
-- V0 : projet CubeMX, LED qui clignote (fait)
-- V1 : lecture du DHT11 en registres, envoi au PC par l'UART (fait)
-- V2 : photorésistance sur l'ADC (fait)
-- V3 : écran OLED en I2C (fait)
-- V4 : buzzer et LED RGB pour les alertes
+- V0 : projet de base, LED qui clignote
+- V1 : lecture du DHT11 (température, humidité) et envoi au PC
+- V2 : lumière avec une photorésistance (ADC)
+- V3 : affichage sur l'écran OLED (I2C)
+- V4 : alertes avec 3 LED et un buzzer
+
+Bleu en dessous de 18 °C, vert entre 18 et 26 °C, rouge avec un bip au-dessus.
 
 ## Câblage
 
-| Module | Patte | Nucleo | STM32 |
-| --- | --- | --- | --- |
-| DHT11 | DATA | D7 | PA8 |
-| OLED | SCL | D15 | PB8 |
-| OLED | SDA | D14 | PB9 |
+| Élément | Nucleo | STM32 |
+| --- | --- | --- |
+| DHT11 (data) | D7 | PA8 |
+| Écran OLED (SCL / SDA) | D15 / D14 | PB8 / PB9 |
+| Photorésistance (pont avec 10 kΩ) | A0 | PA0 |
+| Buzzer (via un transistor 2N2222A) | D8 | PA9 |
+| LED rouge / verte / bleue (220 Ω) | D9 / D10 / D11 | PC7 / PB6 / PA7 |
 
 Tout est alimenté en 3,3 V.
 
-## Quelques choix
+## Organisation du code
 
-- PA8 en open-drain, parce que le STM32 et le DHT11 parlent sur le même fil.
-- TIM2 réglé à 1 µs par tic (84 MHz / 84) pour mesurer la durée des bits du DHT11.
-- USART2 configurée en registres à 115200 bauds (BRR = 365).
-- Le code est séparé en modules : `dht11.c/.h` et `uart2.c/.h`.
+Un fichier par périphérique : `dht11`, `uart2`, `i2c1`, `ssd1306` (l'écran), `adc1` et `alert`. Le `main.c` se contente d'appeler leurs fonctions.
 
 ## Lancer le projet
 
-Ouvrir le projet dans STM32CubeIDE, compiler et flasher. Les mesures s'affichent dans un terminal série sur le port du ST-LINK, à 115200 bauds.
+Ouvrir le projet dans STM32CubeIDE, compiler et flasher. Les mesures s'affichent aussi dans un terminal série, sur le port du ST-LINK, à 115200 bauds.
 
-## Docs utilisées
+## Ce que j'ai utilisé
 
-RM0390 (manuel de référence du STM32F446), UM1724 (Nucleo-64) et la datasheet du DHT11.
+Le manuel de référence RM0390, le manuel de la Nucleo (UM1724) et les datasheets du DHT11 et du SSD1306.
 
 ## Auteur
 
-Merveil Joresse N'GOULOU WAMENA
+Merveil Joresse N'Goulou Wamena, étudiant en Master ESET à l'Université Savoie Mont Blanc.
 [LinkedIn](https://www.linkedin.com/in/merveil-joresse-n-goulou-wamena-48160b221)
