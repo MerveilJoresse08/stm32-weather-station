@@ -27,6 +27,7 @@
 #include "i2c1.h"    // echanges sur le bus I2C1
 #include "ssd1306.h" // ecran OLED
 #include "adc1.h"    // photoresistance sur PA0 (A0)
+#include "alert.h"   // buzzer et LED d'alerte
 
 /* USER CODE END Includes */
 
@@ -116,6 +117,7 @@ int main(void)
   UART2_SendString(buf);
 
   ADC1_Init();    // temps d'echantillonnage + allumage de l'ADC
+  Alert_Init();   // broches en sortie + test des LED et du buzzer
   /* USER CODE END 2 */
 
   /* Initialize leds */
@@ -142,6 +144,9 @@ int main(void)
     if (r == DHT11_OK) snprintf(msg, sizeof msg, "T = %d C   H = %d %%   L = %d %%\r\n", (int)t, (int)h, lum);
     else               snprintf(msg, sizeof msg, "Erreur DHT11 (%d)   L = %d %%\r\n", r, lum);
     UART2_SendString(msg);
+
+    /* 1 bis. Alertes : couleur de LED et buzzer selon la temperature */
+    Alert_Update(r == DHT11_OK, t);
 
     /* 2. Ecran : titre, puis 3 lignes en grand */
     SSD1306_Clear();
