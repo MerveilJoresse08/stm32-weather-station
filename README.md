@@ -40,6 +40,16 @@ Ouvrir le projet dans STM32CubeIDE, compiler et flasher. Les mesures s'affichent
 
 Le manuel de référence RM0390, le manuel de la Nucleo (UM1724) et les datasheets du DHT11 et du SSD1306.
 
+## Ce que ce projet m'a appris
+
+- Utiliser CubeMX pour l'initialisation de la carte (horloge, broches, timer, I2C, ADC), puis piloter les périphériques directement par les registres
+- Configurer moi-même en registres l'UART2 et les broches des alertes (MODER, BSRR), en m'aidant du manuel de référence RM0390
+- Comprendre et coder un protocole à partir d'un chronogramme (DHT11)
+- Organiser le code en modules, un fichier .c et .h par périphérique
+- Câbler sur breadboard et chercher les pannes au multimètre 
+- Utiliser Git et GitHub au quotidien : commits par version, push, pull, et réparer un conflit simple
+- Documenter un projet au fur et à mesure
+
 ## Auteur
 
 Merveil Joresse N'Goulou Wamena, étudiant en Master ESET à l'Université Savoie Mont Blanc.
