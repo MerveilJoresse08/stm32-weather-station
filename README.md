@@ -4,8 +4,10 @@ Projet personnel pour pratiquer le C embarqué sur une Nucleo-F446RE. CubeMX s'o
 
 La carte mesure la température, l'humidité et la lumière, les affiche sur un petit écran OLED et les envoie au PC. Si la température sort d'une plage, une LED change de couleur et un buzzer sonne.
 
-![Montage](docs/montage.jpg)
+![Montage](docs/station-meteo.svg)
 
+## Schéma
+![Schéma](docs/montage.jpg)
 ## Ce qui marche
 
 - V0 : projet de base, LED qui clignote
