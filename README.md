@@ -10,6 +10,10 @@ La carte mesure la température, l'humidité et la lumière, les affiche sur un 
 ## Schéma KiCad
 ![Montage](docs/station-meteo.svg)
 
+## PCB KiCad
+![PCB routage](docs/pcb1.png)
+![PCB en 3D](docs/pcb2.png)
+
 ## Ce qui marche
 
 - V0 : projet de base, LED qui clignote
